@@ -34,11 +34,27 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
 
     % Evaluate Z-height (elevation) for the same (u, v) pairs
     z_height = crg_eval_uv2z(crgData, puv);
+    
+    % % Evaluate slopes
+    % pp = 0;
+     Slope = crg_ext_slope(crgData);
+     Banking = crg_ext_banking(crgData);
 
     % Reshape the output for visualization
     X = reshape(pxy(:, 1), size(U));
     Y = reshape(pxy(:, 2), size(V));
     Z = reshape(z_height, size(U)); % Ensure Z matches the size of X and Y
+    % SlopeLateral = reshape(slope(:, 2), size(U)); % Lateral slope (cross-slope)
+
+% Calculate banking angles from lateral slopes
+% Assuming slope is given in radians, convert to degrees if needed
+% bankingAngles = atan(SlopeLateral); % Convert slope to angle
+
+% If slope is in radians and you need degrees, use:
+% bankingAngles = rad2deg(bankingAngles);
+
+% Use bankingAngles in your simulation setup
+% For example, use it in the UnrealRoad API or other simulation environments
 
     % Generate MATLAB Figure
     if ismember(1, outputOptions)
@@ -74,8 +90,8 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
         ctrBndry = [X(centerIndex,:); Y(centerIndex,:); Z(centerIndex,:)]';
         [rrMap.Lanes.Geometry] = deal(ctrBndry);
 
-        lftBndry = [X(1,:); Y(1,:); Z(1,:)]';
-        rgtBndry = [X(end,:); Y(end,:); Z(end,:)]';
+        rgtBndry = [X(1,:); Y(1,:); Z(1,:)]';
+        lftBndry = [X(end,:); Y(end,:); Z(end,:)]';
         [rrMap.LaneBoundaries.ID] = deal("Left", "Right");
         [rrMap.LaneBoundaries.Geometry] = deal(lftBndry, rgtBndry);
 
