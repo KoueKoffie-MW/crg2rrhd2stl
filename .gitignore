@@ -3,6 +3,8 @@
 *.zip
 *.rrmeta
 *.original
+*.stl
+*.rrhd
 SP217_FRN_A2*.*
 
 # Simulink compile directory
