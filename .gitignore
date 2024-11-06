@@ -1,0 +1,13 @@
+# List of untracked files to ignore
+*.autosave
+*.zip
+*.rrmeta
+*.original
+SP217_FRN_A2*.*
+
+# Simulink compile directory
+Compile_artifacts/
+CompileArtifacts/
+
+# Videos folder
+Videos
