@@ -18,11 +18,15 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
         u = linspace(crgData.head.ubeg, crgData.head.uend, Np_l);
         v = linspace(crgData.head.vmin, crgData.head.vmax, Np_w);
         centerIndex = floor(Np_w / 2);
+        disp(['Longitudinal Points = ', num2str(Np_l)])
+        disp(['Lateral Points = ', num2str(Np_w)])
     else
         % Use custom resolution
         u = linspace(crgData.head.ubeg, crgData.head.uend, longitudinalPoints);
         v = linspace(crgData.head.vmin, crgData.head.vmax, lateralPoints);
         centerIndex = floor(lateralPoints / 2);
+        disp(['Original Longitudinal Points = ', num2str(Np_l),' Number used = ', num2str(longitudinalPoints)])
+        disp(['Original Lateral Points = ', num2str(Np_w),' Number used = ', num2str(lateralPoints)])
     end
 
     % Create a grid of (u, v) pairs
@@ -37,8 +41,8 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
     
     % % Evaluate slopes
     % pp = 0;
-     Slope = crg_ext_slope(crgData);
-     Banking = crg_ext_banking(crgData);
+     % Slope = crg_ext_slope(crgData);
+     % Banking = crg_ext_banking(crgData);
 
     % Reshape the output for visualization
     X = reshape(pxy(:, 1), size(U));
