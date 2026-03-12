@@ -110,8 +110,8 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
 
     % Generate STL file
     if ismember(2, outputOptions)
-        faces = delaunay(U, V);
-        vertices = [X(:), Y(:), Z(:)];
+        faces = delaunay(double(U), double(V));
+        vertices = double([X(:), Y(:), Z(:)]);
         stlwrite(triangulation(faces, vertices), [crgFile '.stl']);
     end
 
