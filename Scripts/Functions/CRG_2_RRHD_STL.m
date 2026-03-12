@@ -1,4 +1,4 @@
-function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinalPoints, lateralPoints)
+function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinalPoints, lateralPoints, gridResolution)
     % Generate road data and outputs based on settings
     %
     % crgFile: string, the name of the CRG file (without extension)
@@ -6,6 +6,11 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
     % originalResolution: boolean, set to true to use original resolution
     % longitudinalPoints: integer, number of longitudinal points (if not using original resolution)
     % lateralPoints: integer, number of lateral points (if not using original resolution)
+    % gridResolution: float, optional, resolution in meters for GeoTIFF and Simscape Grid (default: 0.5)
+
+    if nargin < 6 || isempty(gridResolution)
+        gridResolution = 0.5;
+    end
 
     % Load CRG data
     crgData = crg_read([crgFile '.crg']);
@@ -160,10 +165,9 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
     if ismember(4, outputOptions)
         minX = min(X(:)); maxX = max(X(:));
         minY = min(Y(:)); maxY = max(Y(:));
-        % 0.5m grid resolution 
-        gridRes = 0.5;
-        xq = minX:gridRes:maxX;
-        yq = minY:gridRes:maxY;
+        
+        xq = minX:gridResolution:maxX;
+        yq = minY:gridResolution:maxY;
         [Xq, Yq] = meshgrid(xq, yq);
         
         validIdx = ~isnan(X(:)) & ~isnan(Y(:)) & ~isnan(Z(:));
@@ -181,9 +185,9 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
         if ~exist('Zq', 'var')
             minX = min(X(:)); maxX = max(X(:));
             minY = min(Y(:)); maxY = max(Y(:));
-            gridRes = 0.5;
-            xq = minX:gridRes:maxX;
-            yq = minY:gridRes:maxY;
+            
+            xq = minX:gridResolution:maxX;
+            yq = minY:gridResolution:maxY;
             [Xq, Yq] = meshgrid(xq, yq);
             
             validIdx = ~isnan(X(:)) & ~isnan(Y(:)) & ~isnan(Z(:));
