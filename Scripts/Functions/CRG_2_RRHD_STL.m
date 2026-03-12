@@ -85,6 +85,11 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
         Z = interp2(U_orig, V_orig, double(Z_orig), double(U), double(V), 'makima');
     end
 
+    % Ensure X, Y, and Z are strictly double for all downstream functions
+    X = double(X);
+    Y = double(Y);
+    Z = double(Z);
+
 % Calculate banking angles from lateral slopes
 % Assuming slope is given in radians, convert to degrees if needed
 % bankingAngles = atan(SlopeLateral); % Convert slope to angle
