@@ -13,11 +13,22 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
     % Determine size of data in CRG File
     [Np_l, Np_w] = size(crgData.z);
 
+    % Extract base arrays
+    u_orig = linspace(crgData.head.ubeg, crgData.head.uend, Np_l);
+    if isfield(crgData.head, 'vinc') % constant v spacing
+        v_orig = linspace(crgData.head.vmin, crgData.head.vmax, Np_w);
+    else
+        v_orig = crgData.v;
+    end
+    if isrow(u_orig); u_orig = u_orig'; end % make column
+    if iscolumn(v_orig); v_orig = v_orig'; end % make row
+
     if originalResolution
         % Use original resolution
-        u = linspace(crgData.head.ubeg, crgData.head.uend, Np_l);
-        v = linspace(crgData.head.vmin, crgData.head.vmax, Np_w);
+        u = u_orig';
+        v = v_orig;
         centerIndex = floor(Np_w / 2);
+        if centerIndex == 0; centerIndex = 1; end
         disp(['Longitudinal Points = ', num2str(Np_l)])
         disp(['Lateral Points = ', num2str(Np_w)])
     else
@@ -25,30 +36,54 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
         u = linspace(crgData.head.ubeg, crgData.head.uend, longitudinalPoints);
         v = linspace(crgData.head.vmin, crgData.head.vmax, lateralPoints);
         centerIndex = floor(lateralPoints / 2);
+        if centerIndex == 0; centerIndex = 1; end
         disp(['Original Longitudinal Points = ', num2str(Np_l),' Number used = ', num2str(longitudinalPoints)])
         disp(['Original Lateral Points = ', num2str(Np_w),' Number used = ', num2str(lateralPoints)])
     end
 
-    % Create a grid of (u, v) pairs
+    % Create a grid of (u, v) pairs for output shape mapping
     [U, V] = meshgrid(u, v);
-    puv = [U(:), V(:)]; % Flatten the grid into a list of (u, v) pairs
 
-    % Evaluate Cartesian coordinates
-    [pxy, crgData] = crg_eval_uv2xy(crgData, puv);
-
-    % Evaluate Z-height (elevation) for the same (u, v) pairs
-    z_height = crg_eval_uv2z(crgData, puv);
+    % 1. Vectorized Cartesian Coordinates (X, Y)
+    puv_center = [u(:), zeros(length(u), 1)];
+    [pxy_center, crgData] = crg_eval_uv2xy(crgData, puv_center);
     
-    % % Evaluate slopes
-    % pp = 0;
-     % Slope = crg_ext_slope(crgData);
-     % Banking = crg_ext_banking(crgData);
+    puv_offset = [u(:), ones(length(u), 1)];
+    [pxy_offset, crgData] = crg_eval_uv2xy(crgData, puv_offset);
+    
+    normals_x = pxy_offset(:, 1) - pxy_center(:, 1);
+    normals_y = pxy_offset(:, 2) - pxy_center(:, 2);
+    
+    X = pxy_center(:, 1) + normals_x .* v(:)';
+    Y = pxy_center(:, 2) + normals_y .* v(:)';
+    X = X'; % Match [length(v), length(u)] meshgrid shape
+    Y = Y'; 
 
-    % Reshape the output for visualization
-    X = reshape(pxy(:, 1), size(U));
-    Y = reshape(pxy(:, 2), size(V));
-    Z = reshape(z_height, size(U)); % Ensure Z matches the size of X and Y
-    % SlopeLateral = reshape(slope(:, 2), size(U)); % Lateral slope (cross-slope)
+    % 2. Vectorized Elevation (Z)
+    Z_orig = double(crgData.z);
+    
+    if isfield(crgData, 'rz') && ~isempty(crgData.rz)
+        rz = crgData.rz(:);
+    else
+        rz = crgData.head.zbeg + (u_orig - crgData.head.ubeg) * crgData.head.sbeg;
+    end
+    Z_orig = Z_orig + rz;
+    
+    if isfield(crgData, 'b') && length(crgData.b) > 1
+        b_banking = crgData.b(:);
+    else
+        b_banking = crgData.head.bbeg * ones(Np_l, 1);
+    end
+    Z_orig = Z_orig + b_banking .* v_orig; 
+
+    Z_orig = Z_orig'; % Transpose to match meshgrid shape: [Np_w, Np_l]
+    
+    if originalResolution
+        Z = double(Z_orig);
+    else
+        [U_orig, V_orig] = meshgrid(double(u_orig), double(v_orig));
+        Z = interp2(U_orig, V_orig, double(Z_orig), double(U), double(V), 'makima');
+    end
 
 % Calculate banking angles from lateral slopes
 % Assuming slope is given in radians, convert to degrees if needed
@@ -114,5 +149,47 @@ function CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinal
 
         filename = strcat(crgFile, '_RR.rrhd');
         write(rrMap, filename);
+    end
+
+    % Generate GeoTIFF file
+    if ismember(4, outputOptions)
+        minX = min(X(:)); maxX = max(X(:));
+        minY = min(Y(:)); maxY = max(Y(:));
+        % 0.5m grid resolution 
+        gridRes = 0.5;
+        xq = minX:gridRes:maxX;
+        yq = minY:gridRes:maxY;
+        [Xq, Yq] = meshgrid(xq, yq);
+        
+        validIdx = ~isnan(X(:)) & ~isnan(Y(:)) & ~isnan(Z(:));
+        F = scatteredInterpolant(X(validIdx), Y(validIdx), Z(validIdx), 'linear', 'nearest');
+        Zq = F(Xq, Yq);
+        
+        R = maprefcells([minX, maxX], [minY, maxY], size(Zq));
+        % Explicitly add a default Projected Coordinate System code (Web Mercator) so it doesn't fail
+        geotiffwrite([crgFile '.tif'], Zq, R, 'CoordRefSysCode', 3857);
+        disp(['GeoTIFF saved to ', crgFile, '.tif']);
+    end
+
+    % Generate Simscape Grid file
+    if ismember(5, outputOptions)
+        if ~exist('Zq', 'var')
+            minX = min(X(:)); maxX = max(X(:));
+            minY = min(Y(:)); maxY = max(Y(:));
+            gridRes = 0.5;
+            xq = minX:gridRes:maxX;
+            yq = minY:gridRes:maxY;
+            [Xq, Yq] = meshgrid(xq, yq);
+            
+            validIdx = ~isnan(X(:)) & ~isnan(Y(:)) & ~isnan(Z(:));
+            F = scatteredInterpolant(X(validIdx), Y(validIdx), Z(validIdx), 'linear', 'nearest');
+            Zq = F(Xq, Yq);
+        end
+        x = xq;
+        y = yq;
+        % Simscape expects Z matrix defined as Z(x,y) instead of Z(y,x) (meshgrid default)
+        z = Zq';
+        save([crgFile '_SimscapeGrid.mat'], 'x', 'y', 'z');
+        disp(['Simscape Grid saved to ', crgFile, '_SimscapeGrid.mat']);
     end
 end

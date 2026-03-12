@@ -1,11 +1,10 @@
 % Note requires the OpenCRG API to be installed (On the path)
 
 crgFile = 'demo7';    % crgFile: string, the name of the CRG file (without extension)
-outputOptions = [1,2,3];  % outputOptions: array, specify which outputs to generate [1, 2, 3] for MATLAB Figure, STL, RRHD
+outputOptions = [1,2,3,4,5];  % outputOptions: array, specify outputs [1: Fig, 2: STL, 3: RRHD, 4: GeoTIFF, 5: Simscape Grid]
 originalResolution = 1;     % originalResolution: boolean, set to true to use original resolution
 longitudinalPoints = 250;  % longitudinalPoints: integer, number of longitudinal points (if not using original resolution)
 lateralPoints = 10;         % lateralPoints: integer, number of lateral points (if not using original resolution)
-
 
 tic
 CRG_2_RRHD_STL(crgFile, outputOptions, originalResolution, longitudinalPoints, lateralPoints)
